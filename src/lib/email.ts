@@ -174,30 +174,3 @@ export async function sendOrderConfirmation({
 </html>`,
   });
 }
-
-export async function sendTestimonialApproved({ to, name }: { to: string; name: string }) {
-  return getResend().emails.send({
-    from: FROM,
-    to,
-    subject: "Your review is now live on Prijas ✓",
-    html: `<div style="font-family:sans-serif;max-width:480px;margin:40px auto;padding:32px;background:#fff;border-radius:16px">
-      <h2 style="color:#2d6a4f;margin:0 0 12px">Your review is live 🌿</h2>
-      <p style="color:#374151;font-size:14px">Hi <strong>${name}</strong>, thank you for sharing your experience with Prijas. Your review has been approved and is now visible on our website.</p>
-      <p style="color:#6b7280;font-size:13px;margin-top:16px">— The Prijas Team</p>
-    </div>`,
-  });
-}
-
-export async function sendTestimonialFollowUp({ to, name }: { to: string; name: string }) {
-  return getResend().emails.send({
-    from: FROM,
-    to,
-    subject: "We'd love to hear more — Prijas",
-    html: `<div style="font-family:sans-serif;max-width:480px;margin:40px auto;padding:32px;background:#fff;border-radius:16px">
-      <h2 style="color:#2d6a4f;margin:0 0 12px">We'd love to connect 💬</h2>
-      <p style="color:#374151;font-size:14px">Hi <strong>${name}</strong>, thank you for sharing your feedback with us. We noticed some concerns in your review and we'd love to understand better and help resolve them.</p>
-      <p style="color:#374151;font-size:14px;margin-top:12px">Please reply to this email or reach out to us — we're here to make things right.</p>
-      <p style="color:#6b7280;font-size:13px;margin-top:16px">— The Prijas Team</p>
-    </div>`,
-  });
-}

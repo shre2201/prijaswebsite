@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { getGoogleReviews } from "@/lib/google-reviews";
 
 export const dynamic = "force-dynamic";
 import { Navbar } from "@/components/layout/navbar";
@@ -13,7 +14,7 @@ import { ConsultationBookingSection } from "@/components/sections/consultation-b
 import { BlogPreviewSection } from "@/components/sections/blog-preview";
 
 export default async function HomePage() {
-  const [rawProducts, posts, dbTestimonials, rawServices] = await Promise.all([
+  const [rawProducts, posts, google, rawServices] = await Promise.all([
     db.product.findMany({
       where: { isActive: true },
       orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
@@ -25,12 +26,7 @@ export default async function HomePage() {
       take: 3,
       select: { id: true, title: true, slug: true, excerpt: true, tags: true, publishedAt: true },
     }),
-    db.testimonial.findMany({
-      where: { status: "APPROVED" },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      select: { id: true, name: true, concern: true, quote: true, rating: true },
-    }),
+    getGoogleReviews(),
     db.service.findMany({
       where: { isActive: true },
       orderBy: { createdAt: "asc" },
@@ -50,7 +46,15 @@ export default async function HomePage() {
         <HowItWorksSection />
         <ProductsSection products={products} />
         <ServicesSection services={services} />
-        <TestimonialsSection dbTestimonials={dbTestimonials} />
+        <TestimonialsSection
+          google={{
+            rating: google.rating,
+            userRatingCount: google.userRatingCount,
+            mapsUrl: google.mapsUrl,
+            writeReviewUrl: google.writeReviewUrl,
+            reviews: google.reviews,
+          }}
+        />
         <ConsultationBookingSection />
         <BlogPreviewSection posts={posts} />
       </main>

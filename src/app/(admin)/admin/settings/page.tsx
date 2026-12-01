@@ -60,7 +60,6 @@ export default function SettingsPage() {
           {[
             "Booking confirmation → customer",
             "Order confirmation → customer",
-            "Testimonial approval notification → customer",
           ].map((item) => (
             <div key={item} className="flex items-center gap-2 text-muted-foreground">
               <div className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />

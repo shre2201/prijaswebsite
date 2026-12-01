@@ -303,3 +303,32 @@ model CalendarEvent {
 
   @@index([date])
 }
+
+/// Reviews pulled from the studio's Google Maps listing (Places API).
+/// Replaced in full on every sync, so nothing is kept longer than Google allows.
+model GoogleReview {
+  id             String    @id // Google's review resource name
+  authorName     String
+  authorUri      String?
+  authorPhotoUri String?
+  rating         Int
+  text           String
+  relativeTime   String?
+  publishTime    DateTime?
+  reviewUri      String?
+  position       Int       @default(0)
+  fetchedAt      DateTime  @default(now())
+}
+
+/// Single row (id = "google") holding the listing summary and last sync result.
+model GoogleReviewSync {
+  id              String    @id @default("google")
+  placeId         String?
+  placeName       String?
+  rating          Float?
+  userRatingCount Int?
+  mapsUri         String?
+  syncedAt        DateTime?
+  lastAttemptAt   DateTime?
+  lastError       String?
+}

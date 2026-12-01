@@ -29,6 +29,7 @@ Every push to the deployed branch redeploys automatically. On each start the app
    | `RESEND_API_KEY` | from resend.com → API Keys (emails) |
    | `EMAIL_FROM` | `Prijas Skincare <hello@your-domain>` once the domain is verified in Resend |
    | `STUDIO_EMAIL` | where new-booking alerts go (default `prijasskincare@gmail.com`) |
+   | `GOOGLE_PLACES_API_KEY` | Google reviews on the site — see **Google reviews** below |
 
    `NEXT_PUBLIC_SITE_URL` is built into the site, so redeploy after changing it.
 7. **Address.** Service **Settings → Networking → Generate Domain** (gives `…up.railway.app`), or **Custom Domain** to use your own.
@@ -42,6 +43,30 @@ Resend only delivers to everyone once your domain is verified:
 resend.com → Domains → Add domain, then add the DNS records it shows. Until then `onboarding@resend.dev`
 delivers only to the Resend account owner, so clients won't get emails.
 
+## Google reviews
+
+The Reviews section shows the studio's Google Maps rating and reviews, and each review card opens
+that review on Google Maps. The site refreshes them by itself once a month (the first page view
+after 30 days starts a background sync), and Admin → Reviews has a **Sync now** button.
+
+1. Go to console.cloud.google.com, create a project (or reuse one) and attach a billing account.
+   A monthly sync costs a few cents at most and falls inside Google's free monthly usage.
+2. **APIs & Services → Library → Places API (New) → Enable.**
+3. **APIs & Services → Credentials → Create credentials → API key.** Edit the key:
+   *API restrictions → Restrict key → Places API (New)*. Copy it.
+4. In Railway → Variables add `GOOGLE_PLACES_API_KEY` = that key. Redeploy.
+5. Admin → Reviews → **Sync now**. The rating, review count and reviews should appear.
+
+The listing is found by name automatically. If it ever picks the wrong place, set `GOOGLE_PLACE_ID`
+(the `ChIJ…` ID, from developers.google.com/maps/documentation/places/web-service/place-id).
+
+Google's API gives at most **5 reviews** per listing (its "most relevant" pick), and every sync
+replaces them, so the site never holds Google content older than a month.
+
+Optional: to drive the sync from a scheduler instead, set `CRON_SECRET` and add a Railway cron service
+(schedule `0 3 1 * *`) that runs
+`curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://<your-site>/api/cron/google-reviews`.
+
 ## After it's live (5 minutes)
 
 - [ ] Open the site on your phone; book a test consultation as a guest
@@ -49,9 +74,9 @@ delivers only to the Resend account owner, so clients won't get emails.
 - [ ] Sign in at `/admin`: the booking is on the dashboard and in the Calendar; confirm it and check the confirmation email
 - [ ] Add a calendar event that blocks a time, and check that time is greyed out on the booking form
 - [ ] Upload a product photo in Admin → Products, redeploy, and check the photo is still there (this confirms the volume)
-- [ ] Leave a review and approve it in Admin → Reviews
+- [ ] Admin → Reviews → Sync now; check the Google rating and reviews show on the home page and open Google Maps when clicked
 - [ ] Share the link in WhatsApp and check the preview image shows
-- [ ] Delete the test booking, event and review
+- [ ] Delete the test booking and event
 
 ## Going live on `master`
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { getGoogleReviews } from "@/lib/google-reviews";
 import { ArrowRight, Video, Phone, MapPin } from "lucide-react";
 import { dayKey, fromDayKey, hhmmToMinutes, minutesToLabel, slotToMinutes } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,7 @@ function fmtDay(d: Date) {
 
 async function getData() {
   const today = fromDayKey(todayKeyIST());
-  const [upcoming, pending, pendingReviews, productsShown, events] = await Promise.all([
+  const [upcoming, pending, google, productsShown, events] = await Promise.all([
     db.booking.findMany({
       where: { date: { gte: today }, status: { in: ["PENDING", "CONFIRMED"] } },
       orderBy: { date: "asc" },
@@ -27,14 +28,14 @@ async function getData() {
       include: { user: { select: { name: true, phone: true } } },
     }),
     db.booking.count({ where: { status: "PENDING", date: { gte: today } } }),
-    db.testimonial.count({ where: { status: "PENDING" } }),
+    getGoogleReviews(),
     db.product.count({ where: { isActive: true } }),
     db.calendarEvent.findMany({ where: { date: { gte: today } }, orderBy: [{ date: "asc" }, { startTime: "asc" }], take: 5 }),
   ]);
   // same-day ordering by time slot
   upcoming.sort((a, b) => a.date.getTime() - b.date.getTime() || (slotToMinutes(a.timeSlot) ?? 0) - (slotToMinutes(b.timeSlot) ?? 0));
   const todayCount = upcoming.filter((b) => dayKey(b.date) === dayKey(today)).length;
-  return { upcoming: upcoming.slice(0, 8), upcomingTotal: upcoming.length, todayCount, pending, pendingReviews, productsShown, events };
+  return { upcoming: upcoming.slice(0, 8), upcomingTotal: upcoming.length, todayCount, pending, google, productsShown, events };
 }
 
 export default async function AdminDashboard() {
@@ -44,7 +45,12 @@ export default async function AdminDashboard() {
     { label: "Consultations today", value: d.todayCount, href: "/admin/calendar" },
     { label: "Upcoming consultations", value: d.upcomingTotal, href: "/admin/bookings" },
     { label: "Requests to confirm", value: d.pending, href: "/admin/bookings", accent: d.pending > 0 },
-    { label: "Reviews to approve", value: d.pendingReviews, href: "/admin/testimonials", accent: d.pendingReviews > 0 },
+    {
+      label: d.google.userRatingCount ? `Google rating · ${d.google.userRatingCount} reviews` : "Google rating",
+      value: d.google.rating != null ? d.google.rating.toFixed(1) : "—",
+      href: "/admin/testimonials",
+      accent: Boolean(d.google.lastError),
+    },
   ];
 
   return (
