@@ -57,8 +57,8 @@ after 30 days starts a background sync), and Admin → Reviews has a **Sync now*
 4. In Railway → Variables add `GOOGLE_PLACES_API_KEY` = that key. Redeploy.
 5. Admin → Reviews → **Sync now**. The rating, review count and reviews should appear.
 
-The listing is found by name automatically. If it ever picks the wrong place, set `GOOGLE_PLACE_ID`
-(the `ChIJ…` ID, from developers.google.com/maps/documentation/places/web-service/place-id).
+The studio's listing ID (`ChIJxZJ0pFqzYasRA3tVjRGCA34`) is built in. To point at a different listing,
+set `GOOGLE_PLACE_ID`.
 
 Google's API gives at most **5 reviews** per listing (its "most relevant" pick), and every sync
 replaces them, so the site never holds Google content older than a month.

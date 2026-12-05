@@ -1,7 +1,12 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Info, Mail, Clock, Bell } from "lucide-react";
+import { Info, Mail, Clock, Bell, AlertTriangle } from "lucide-react";
+import { emailConfig } from "@/lib/email";
+import { TestEmailForm } from "@/components/admin/test-email-form";
+
+export const dynamic = "force-dynamic";
 
 export default function SettingsPage() {
+  const email = emailConfig();
   return (
     <div className="space-y-6 max-w-2xl">
       <div>
@@ -28,12 +33,29 @@ export default function SettingsPage() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
-            <Mail className="h-4 w-4 text-muted-foreground" /> Contact
+            <Mail className="h-4 w-4 text-muted-foreground" /> Email
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <Row label="Customer email" value="hello@prijas.in" />
-          <Row label="Email sender" value="onboarding@resend.dev" note="Verify prijas.in in Resend to use a custom address" />
+        <CardContent className="space-y-4 text-sm">
+          {!email.apiKeySet && (
+            <Warning>
+              <code className="font-mono">RESEND_API_KEY</code> isn’t set, so <strong>no emails are being sent</strong>.
+              Add it in Railway → Variables.
+            </Warning>
+          )}
+          {email.apiKeySet && email.usingTestSender && (
+            <Warning>
+              Emails are sent from Resend’s test address, which <strong>only delivers to the Resend account owner</strong> —
+              clients won’t receive them. Verify your domain in Resend, then set <code className="font-mono">EMAIL_FROM</code> in
+              Railway, e.g. <code className="font-mono">Prijas Skincare &lt;hello@prijas.in&gt;</code>.
+            </Warning>
+          )}
+          <div className="space-y-3">
+            <Row label="Sending" value={email.apiKeySet ? "On (Resend)" : "Off"} />
+            <Row label="Sent from" value={email.from} />
+            <Row label="New-booking alerts to" value={email.studioEmail} />
+          </div>
+          <TestEmailForm />
         </CardContent>
       </Card>
 
@@ -58,7 +80,9 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           {[
-            "Booking confirmation → customer",
+            "Booking received → client",
+            "New booking alert → studio",
+            "Booking confirmed or cancelled → client",
             "Order confirmation → customer",
           ].map((item) => (
             <div key={item} className="flex items-center gap-2 text-muted-foreground">
@@ -80,6 +104,15 @@ function Row({ label, value, note }: { label: string; value: string; note?: stri
         <span className="font-medium">{value}</span>
         {note && <p className="text-[11px] text-muted-foreground mt-0.5">{note}</p>}
       </div>
+    </div>
+  );
+}
+
+function Warning({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900">
+      <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+      <p>{children}</p>
     </div>
   );
 }

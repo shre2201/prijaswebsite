@@ -9,11 +9,11 @@ import { db } from "@/lib/db";
  *   view starts a background sync. Admins can also sync by hand, and /api/cron/google-reviews
  *   can be called from a scheduler.
  *
- * Env: GOOGLE_PLACES_API_KEY (required), GOOGLE_PLACE_ID (optional — looked up by name if absent).
+ * Env: GOOGLE_PLACES_API_KEY (required), GOOGLE_PLACE_ID (optional — defaults to the studio's listing).
  */
 
-const PLACE_QUERY = "Prijas Organic Skincare by Harsheen Kaur";
-const PLACE_LOCATION = { latitude: 19.225596, longitude: 72.965924 }; // Thane, from the Maps listing
+/** "Prijas Organic Skincare by Harsheen Kaur" on Google Maps (Thane). Override with GOOGLE_PLACE_ID. */
+const PLACE_ID = "ChIJxZJ0pFqzYasRA3tVjRGCA34";
 /** Stable link to the listing (its Maps "cid"), used until the API has given us one. */
 export const GOOGLE_MAPS_FALLBACK_URL = "https://maps.google.com/?cid=9080244285606296323";
 
@@ -77,29 +77,31 @@ async function placesFetch<T>(url: string, init: RequestInit & { fieldMask: stri
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": fieldMask, ...headers },
   });
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`Places API ${res.status}: ${body.slice(0, 300)}`);
+    throw new Error(`Places API ${res.status}: ${describeError(await res.text().catch(() => ""))}`);
   }
   return res.json() as Promise<T>;
 }
 
-/** Finds the listing's place ID by name near the studio's coordinates. */
-async function lookupPlaceId(): Promise<string> {
-  const data = await placesFetch<{ places?: { id: string; displayName?: { text?: string } }[] }>(
-    "https://places.googleapis.com/v1/places:searchText",
-    {
-      method: "POST",
-      fieldMask: "places.id,places.displayName",
-      body: JSON.stringify({
-        textQuery: PLACE_QUERY,
-        maxResultCount: 5,
-        locationBias: { circle: { center: PLACE_LOCATION, radius: 3000 } },
-      }),
-    }
-  );
-  const match = data.places?.find((p) => /prijas/i.test(p.displayName?.text ?? ""));
-  if (!match) throw new Error(`Couldn't find "${PLACE_QUERY}" on Google Maps — set GOOGLE_PLACE_ID`);
-  return match.id;
+/** Turns Google's JSON error into "REASON — message (hint)" so the admin page shows the actual cause. */
+function describeError(body: string) {
+  const HINTS: Record<string, string> = {
+    SERVICE_DISABLED: "enable “Places API (New)” in the key's Google Cloud project",
+    API_KEY_SERVICE_BLOCKED: "the key's API restrictions don't include “Places API (New)”",
+    API_KEY_HTTP_REFERRER_BLOCKED: "set the key's Application restrictions to None (website restrictions block server requests)",
+    API_KEY_IP_ADDRESS_BLOCKED: "set the key's Application restrictions to None (the server's IP isn't allowed)",
+    API_KEY_INVALID: "the key is wrong — copy it again from Google Cloud",
+    BILLING_DISABLED: "attach a billing account to the Google Cloud project",
+  };
+  try {
+    const err = JSON.parse(body)?.error;
+    const info = (err?.details ?? []).find((d: { reason?: string }) => d?.reason);
+    const reason: string | undefined = info?.reason;
+    const service = info?.metadata?.service ?? info?.metadata?.serviceTitle;
+    const hint = reason ? HINTS[reason] : undefined;
+    return [reason, err?.message, service && `service: ${service}`, hint && `fix: ${hint}`].filter(Boolean).join(" — ");
+  } catch {
+    return body.slice(0, 300);
+  }
 }
 
 let running: Promise<void> | null = null;
@@ -113,8 +115,7 @@ export function syncGoogleReviews(): Promise<void> {
 async function doSync() {
   const now = new Date();
   try {
-    const stored = await db.googleReviewSync.findUnique({ where: { id: SYNC_ROW } });
-    const placeId = process.env.GOOGLE_PLACE_ID?.trim() || stored?.placeId || (await lookupPlaceId());
+        const placeId = process.env.GOOGLE_PLACE_ID?.trim() || PLACE_ID;
 
     const place = await placesFetch<ApiPlace>(
       `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=en`,

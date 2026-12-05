@@ -21,23 +21,50 @@ function esc(v: string) {
   return v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
+type SendResult = { ok: true; id?: string } | { ok: false; error: string };
+
 /** Send through Resend; never throws, logs why if it couldn't send. */
-async function send(msg: { to: string; subject: string; html: string; replyTo?: string }) {
+async function send(msg: { to: string; subject: string; html: string; replyTo?: string }): Promise<SendResult> {
   if (!process.env.RESEND_API_KEY) {
     console.warn(`[email] RESEND_API_KEY is not set — "${msg.subject}" to ${msg.to} was NOT sent.`);
-    return { ok: false as const };
+    return { ok: false, error: "RESEND_API_KEY is not set on the server" };
   }
   try {
-    const { error } = await getResend().emails.send({ from: FROM, ...msg });
+    const { data, error } = await getResend().emails.send({ from: FROM, ...msg });
     if (error) {
       console.error(`[email] Resend rejected "${msg.subject}" to ${msg.to}:`, error.message);
-      return { ok: false as const };
+      return { ok: false, error: error.message };
     }
-    return { ok: true as const };
+    console.log(`[email] sent "${msg.subject}" to ${msg.to}`);
+    return { ok: true, id: data?.id };
   } catch (e) {
     console.error(`[email] Failed to send "${msg.subject}" to ${msg.to}:`, e);
-    return { ok: false as const };
+    return { ok: false, error: e instanceof Error ? e.message : "Unknown error" };
   }
+}
+
+/** What the admin Settings page shows about email delivery. */
+export function emailConfig() {
+  return {
+    apiKeySet: Boolean(process.env.RESEND_API_KEY),
+    from: FROM,
+    studioEmail: STUDIO_EMAIL,
+    usingTestSender: /@resend\.dev>?$/i.test(FROM),
+  };
+}
+
+/** Admin → Settings → "Send test email". */
+export async function sendTestEmail(to: string) {
+  return send({
+    to,
+    subject: "Test email from the Prijas website",
+    replyTo: STUDIO_EMAIL,
+    html: layout(
+      "Email is working.",
+      p("If you’re reading this, the website can send email to this address. Booking confirmations go out the same way.") +
+        muted(`Sent from ${esc(FROM)}.`)
+    ),
+  });
 }
 
 /** Shared layout in the website's palette (paper, ink, moss, clay). */
@@ -147,30 +174,16 @@ export async function sendOrderConfirmation({
   orderId: string;
   total: string;
 }) {
-  return getResend().emails.send({
-    from: FROM,
+  const ref = orderId.slice(-8).toUpperCase();
+  return send({
     to,
-    subject: `Order confirmed #${orderId.slice(-8).toUpperCase()} — Prijas`,
-    html: `<!DOCTYPE html>
-<html>
-<body style="margin:0;padding:0;background:#f5f5f0;font-family:'Helvetica Neue',Arial,sans-serif">
-  <div style="max-width:520px;margin:40px auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08)">
-    <div style="background:linear-gradient(135deg,#2d6a4f,#40916c);padding:32px;text-align:center">
-      <h1 style="color:#fff;margin:0;font-size:22px;font-weight:600">Thank you for your order 🧴</h1>
-    </div>
-    <div style="padding:32px">
-      <p style="color:#374151;font-size:15px;margin:0 0 20px">Hi <strong>${name}</strong>, your order has been confirmed.</p>
-      <div style="background:#f9fafb;border-radius:12px;padding:20px;margin-bottom:24px">
-        <p style="margin:0;color:#6b7280;font-size:13px">Order ID</p>
-        <p style="margin:4px 0 0;color:#111827;font-size:15px;font-weight:700">#${orderId.slice(-8).toUpperCase()}</p>
-        <p style="margin:12px 0 0;color:#6b7280;font-size:13px">Total paid</p>
-        <p style="margin:4px 0 0;color:#2d6a4f;font-size:18px;font-weight:700">${total}</p>
-      </div>
-      <p style="color:#6b7280;font-size:13px;line-height:1.7">We'll update you with tracking details once your order ships. Questions? Just reply to this email.</p>
-      <p style="color:#9ca3af;font-size:12px;margin:20px 0 0">With love,<br><strong style="color:#2d6a4f">The Prijas Team</strong></p>
-    </div>
-  </div>
-</body>
-</html>`,
+    subject: `Order confirmed #${ref} — Prijas`,
+    replyTo: STUDIO_EMAIL,
+    html: layout(
+      "Thank you — your order is confirmed.",
+      p(`Hi ${esc(name)}, your payment went through and your order is confirmed.`) +
+        detailsTable([["Order", `#${esc(ref)}`], ["Total", esc(total)]]) +
+        p("Every product is made fresh, so we’ll be in touch when it’s ready to ship. Questions? Just reply to this email.")
+    ),
   });
 }
